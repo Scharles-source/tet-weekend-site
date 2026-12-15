@@ -4,7 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Affiche } from "@/components/listing/Affiche";
 import { BanniereAccueil, type Panneau } from "@/components/listing/BanniereAccueil";
 import { usePosition } from "@/components/listing/PositionFil";
-import { grouperParJour, libelleGroupeJour, type JourEvenements } from "@/lib/listing/jours";
+import { StoryRaccourci } from "@/components/listing/StoryRaccourci";
+import { cleJour, grouperParJour, libelleGroupeJour, type JourEvenements } from "@/lib/listing/jours";
+import {
+  RACCOURCIS,
+  SEUIL_STORY,
+  appartientAuRaccourci,
+  cartesStory,
+  type RaccourciPeriode,
+} from "@/lib/listing/raccourcis";
 import { etiquettePosition, pointDeReference, trierParDistance, zoneDePosition } from "@/lib/listing/proximite";
 import type { EvenementPublic } from "@/lib/listing/types";
 
@@ -71,7 +79,24 @@ export function AccueilPublic({
     return [...listeBase].sort((a, b) => Date.parse(a.date_debut) - Date.parse(b.date_debut));
   }, [listeBase, mode, point]);
 
-  const groupes = useMemo(() => grouperParJour(evenements), [evenements]);
+  // Filtre des raccourcis de dates (mobile, demande de Smith, 15 déc. 2026) :
+  // un raccourci (« Ce soir », « Demain », « Ce week-end ») ou une date
+  // choisie restreint le fil aux jours concernés ; sans filtre, le fil
+  // montre tout, comme avant. La story ouverte par un raccourci dépose
+  // l'utilisateur ici, avec le filtre du raccourci appliqué.
+  type Filtre = { type: "periode"; periode: RaccourciPeriode } | { type: "jour"; cle: string };
+  const [filtre, setFiltre] = useState<Filtre | null>(null);
+  const [story, setStory] = useState<{ raccourci: RaccourciPeriode; cartes: EvenementPublic[] } | null>(null);
+  const listeRef = useRef<HTMLElement | null>(null);
+  const champDate = useRef<HTMLInputElement | null>(null);
+
+  const evenementsFiltres = useMemo(() => {
+    if (!filtre) return evenements;
+    if (filtre.type === "jour") return evenements.filter((e) => cleJour(e.date_debut, e.fuseau) === filtre.cle);
+    return evenements.filter((e) => appartientAuRaccourci(e, filtre.periode));
+  }, [evenements, filtre]);
+
+  const groupes = useMemo(() => grouperParJour(evenementsFiltres), [evenementsFiltres]);
 
   // Révélation progressive : un premier morceau rendu tout de suite, les
   // suivants s'ajoutent quand la sentinelle de fin de fil entre à l'écran.
@@ -94,7 +119,7 @@ export function AccueilPublic({
     return resultat;
   }, [groupes, nombreAffiches]);
 
-  const total = evenements.length;
+  const total = evenementsFiltres.length;
   const affiches = groupesVisibles.reduce((n, g) => n + g.evenements.length, 0);
   const reste = total - affiches;
 
@@ -244,6 +269,55 @@ export function AccueilPublic({
     }
   }
 
+  // Raccourcis de dates (mobile) : au tap, la story s'ouvre si le raccourci
+  // compte au moins SEUIL_STORY événements ; sinon — ou à la sortie de la
+  // story — la liste filtrée s'affiche. Retoucher le raccourci actif retire
+  // le filtre et ramène le fil complet.
+  function allerALaListe() {
+    window.setTimeout(() => listeRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  }
+
+  function appliquerFiltre(nouveau: Filtre | null, defiler = false) {
+    setFiltre(nouveau);
+    setNombreAffiches(TAILLE_MORCEAU);
+    if (defiler) allerALaListe();
+  }
+
+  function toucherRaccourci(periode: RaccourciPeriode) {
+    if (filtre?.type === "periode" && filtre.periode === periode) {
+      appliquerFiltre(null);
+      return;
+    }
+    const cartes = cartesStory(listeBase, periode);
+    if (cartes.length >= SEUIL_STORY) {
+      setStory({ raccourci: periode, cartes });
+    } else {
+      appliquerFiltre({ type: "periode", periode }, true);
+    }
+  }
+
+  function fermerStory(defiler = false) {
+    if (story) appliquerFiltre({ type: "periode", periode: story.raccourci }, defiler);
+    setStory(null);
+  }
+
+  function choisirDate(valeur: string) {
+    if (!valeur) return;
+    appliquerFiltre({ type: "jour", cle: valeur }, true);
+  }
+
+  // Libellé du jour choisi au calendrier, quand le filtre vient de là
+  // (« Sat, Dec 26 »), repris du bandeau de dates calculé côté serveur.
+  const jourFiltre = filtre?.type === "jour" ? jours.find((j) => j.cle === filtre.cle) : undefined;
+  const libelleDateChoisie = jourFiltre ? libelleGroupeJour(jourFiltre) : filtre?.type === "jour" ? filtre.cle : null;
+  const metaRaccourci = (p: RaccourciPeriode) => RACCOURCIS.find((r) => r.id === p)!;
+  const libelleFiltre =
+    filtre?.type === "periode"
+      ? metaRaccourci(filtre.periode).bouton
+      : filtre?.type === "jour"
+        ? libelleDateChoisie
+        : null;
+
   // Le deuxième segment dit « All of Haiti » tant que le visiteur est en
   // Haïti (ou pas encore situé : le site y est ancré par défaut) ; ailleurs,
   // il dit simplement « All events ».
@@ -254,9 +328,17 @@ export function AccueilPublic({
   const libelleProche = nomLieu ? `Near me · ${nomLieu}` : "Near me";
 
   return (
-    <div>
-      <header className="max-w-[640px]">
-        <h1 className="mt-1 font-[family-name:var(--font-display)] text-[33px] leading-[1.02] font-black tracking-tight text-balance text-[var(--nuit-texte)] lg:mt-2 lg:text-[60px]">
+    <div className="flex flex-col">
+      {/* Ordre visuel mobile (demande de Smith, 15 déc. 2026) : le carrousel
+          vedette d'abord, puis le titre, puis dates et portée, puis le fil.
+          Sur bureau, l'ordre historique reste : titre, dates/portée,
+          carrousel, fil. L'ordre du DOM ne change pas ; seul l'ordre
+          d'affichage flex suit la taille d'écran. */}
+      <header className="order-2 max-w-[640px] lg:order-1">
+        <h1
+          style={{ fontFamily: '"Arial Black", Arial, Helvetica, sans-serif', letterSpacing: "-0.02em" }}
+          className="mt-5 text-[33px] leading-[1.02] font-black text-balance text-[var(--nuit-texte)] lg:mt-2 lg:text-[60px]"
+        >
           Partying <span className="text-[var(--accent-texte)]">in Haiti</span>
         </h1>
         <p className="mt-1.5 text-sm leading-snug text-[var(--nuit-muet)] lg:mt-2 lg:text-[17px]">What&apos;s on, and what&apos;s close to you.</p>
@@ -266,11 +348,67 @@ export function AccueilPublic({
           global, fixe, mesure 57 px bordure comprise en mobile, 65 px dès
           768 px) : le visiteur navigue dans le fil par jour, sans remonter
           en haut de la page. */}
-      <div className="sticky top-[57px] z-30 -mx-[var(--page-px)] mt-3 border-b border-[var(--nuit-ligne)] bg-[rgba(250,250,247,0.92)] px-[var(--page-px)] pt-2.5 pb-2.5 backdrop-blur-lg md:top-[65px] lg:mt-5 lg:pt-3 lg:pb-3">
-      {/* Bandeau de dates : seuls les jours qui ont des événements. Chaque
+      <div className="sticky top-[57px] z-30 order-3 -mx-[var(--page-px)] mt-3 border-b border-[var(--nuit-ligne)] bg-[rgba(250,250,247,0.92)] px-[var(--page-px)] pt-2.5 pb-2.5 backdrop-blur-lg md:top-[65px] lg:order-2 lg:mt-5 lg:pt-3 lg:pb-3">
+      {/* Raccourcis de dates (mobile seulement) : « Ce soir », « Demain »,
+          « Ce week-end » ouvrent la story (ou la liste filtrée quand le
+          raccourci compte peu d'événements) ; « Une date… » ouvre le
+          calendrier. Le bureau garde les pastilles de jours ci-dessous. */}
+      {jours.length > 0 && (
+        <div className="no-scrollbar -mx-[var(--page-px)] flex gap-2 overflow-x-auto px-[var(--page-px)] lg:hidden" role="group" aria-label="Raccourcis de dates">
+          {RACCOURCIS.map((r) => {
+            const actif = filtre?.type === "periode" && filtre.periode === r.id;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={actif}
+                onClick={() => toucherRaccourci(r.id)}
+                className={`shrink-0 cursor-pointer rounded-full px-4 py-2.5 text-sm whitespace-nowrap ${
+                  actif
+                    ? "bg-[var(--nuit-texte)] font-bold text-[var(--encre)]"
+                    : "border border-[var(--nuit-ligne)] bg-[var(--nuit-carte)] font-semibold text-[var(--nuit-texte)]"
+                }`}
+              >
+                {r.bouton}
+              </button>
+            );
+          })}
+          {/* « Une date… » : le champ date natif couvre le bouton — le tap de
+              l'utilisateur tombe directement dessus et ouvre le sélecteur du
+              téléphone. Quand une date est active, le champ disparaît et le
+              tap sur le bouton retire le filtre. */}
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              aria-pressed={filtre?.type === "jour"}
+              onClick={() => {
+                if (filtre?.type === "jour") appliquerFiltre(null);
+              }}
+              className={`cursor-pointer rounded-full px-4 py-2.5 text-sm whitespace-nowrap ${
+                filtre?.type === "jour"
+                  ? "bg-[var(--nuit-texte)] font-bold text-[var(--encre)]"
+                  : "border border-[var(--nuit-ligne)] bg-[var(--nuit-carte)] font-semibold text-[var(--nuit-texte)]"
+              }`}
+            >
+              {filtre?.type === "jour" ? `📅 ${libelleDateChoisie} ✕` : "📅 Une date…"}
+            </button>
+            {filtre?.type !== "jour" && (
+              <input
+                ref={champDate}
+                type="date"
+                aria-label="Choisir une date"
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                onChange={(ev) => choisirDate(ev.target.value)}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Bandeau de dates (bureau) : seuls les jours qui ont des événements. Chaque
           case fait défiler le fil jusqu'au groupe de ce jour. */}
       {jours.length > 0 && (
-        <div className="no-scrollbar -mx-[var(--page-px)] flex gap-2 overflow-x-auto px-[var(--page-px)]" role="group" aria-label="Choose a day">
+        <div className="no-scrollbar -mx-[var(--page-px)] hidden gap-2 overflow-x-auto px-[var(--page-px)] lg:flex" role="group" aria-label="Choose a day">
           {jours.map((j) => {
             const actif = j.cle === jourActif;
             return (
@@ -317,16 +455,18 @@ export function AccueilPublic({
       </div>
 
       {/* Carrousel vedette : sponsorisés et trending, en grand format (la
-          bannière porte ses propres étiquettes FEATURED / TRENDING). */}
-      <section className="mt-8 lg:mt-12">
+          bannière porte ses propres étiquettes FEATURED / TRENDING).
+          Sur mobile, c'est la première chose que le visiteur voit. */}
+      <section className="order-1 mt-4 lg:order-3 lg:mt-12">
         <BanniereAccueil panneaux={panneaux} email={email} />
       </section>
 
-      {/* Le fil infini : tous les événements à venir, groupés par jour. */}
-      <section className="mt-9 lg:mt-12">
+      {/* Le fil infini : tous les événements à venir, groupés par jour —
+          ou seulement les jours du raccourci/date choisi sur mobile. */}
+      <section ref={listeRef} className="order-4 mt-9 scroll-mt-[184px] lg:mt-12 lg:scroll-mt-[218px]">
         <div className="mb-3.5 flex items-baseline justify-between gap-3 lg:mb-5">
           <h2 className="font-[family-name:var(--font-display)] text-2xl font-black tracking-tight text-[var(--nuit-texte)] lg:text-[30px]">
-            {mode === "proche" ? "Near you" : libelleTout}
+            {libelleFiltre ?? (mode === "proche" ? "Near you" : libelleTout)}
           </h2>
           <span className="shrink-0 text-[13px] font-semibold text-[var(--nuit-muet)]">
             {total} event{total > 1 ? "s" : ""}
@@ -371,6 +511,20 @@ export function AccueilPublic({
           </>
         )}
       </section>
+
+      {/* Story plein écran d'un raccourci : état d'interface par-dessus
+          l'accueil. La fermer (✕ ou carte de sortie) applique le filtre du
+          raccourci à la liste ; la carte de sortie fait aussi défiler
+          jusqu'à la liste. */}
+      {story && (
+        <StoryRaccourci
+          entete={metaRaccourci(story.raccourci).entete}
+          evenements={story.cartes}
+          libelleSortie={metaRaccourci(story.raccourci).sortie}
+          onFermer={() => fermerStory()}
+          onSortie={() => fermerStory(true)}
+        />
+      )}
     </div>
   );
 }
