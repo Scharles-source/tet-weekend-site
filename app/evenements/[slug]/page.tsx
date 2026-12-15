@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BoutonRetour } from "@/components/listing/BoutonRetour";
 import { Gabarit, MessageErreurDonnees } from "@/components/listing/Gabarit";
+import { HaloFlyer } from "@/components/listing/RefletFlyer";
 import { CarteEvenement, ZoneFlyer } from "@/components/listing/CarteEvenement";
 import { Engagement } from "@/components/listing/Engagement";
 import { PartageFiche } from "@/components/listing/PartageFiche";
@@ -118,16 +119,22 @@ function Fiche({ evenement, tous }: { evenement: EvenementPublic; tous: Evenemen
   return (
     <Gabarit>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <article>
-        <div className="mb-4">
+      <article className="relative">
+        {/* Reflet assorti au flyer (15 déc. 2026) : le haut de la page prend
+            un léger halo de la couleur dominante du flyer de l'événement. */}
+        <HaloFlyer url={evenement.flyer?.publicUrl} />
+        <div className="relative mb-4">
           <BoutonRetour repli="/" />
         </div>
         {termine && (
-          <p className="mb-3 rounded-xl bg-[rgba(255,77,63,0.16)] px-3 py-2 text-sm font-semibold text-[var(--accent-texte)]">
+          <p className="relative mb-3 rounded-xl bg-[rgba(255,77,63,0.16)] px-3 py-2 text-sm font-semibold text-[var(--accent-texte)]">
             Event ended
           </p>
         )}
-        <ZoneFlyer evenement={evenement} />
+        <div className="relative">
+          <ZoneFlyer evenement={evenement} />
+        </div>
+        <div className="relative">
         {categorie && (
           <p className="mb-2">
             <Link href={`/categories/${evenement.categorie}`} className="inline-flex min-h-8 items-center rounded-full border border-[var(--nuit-ligne)] px-3 text-xs font-bold tracking-[0.08em] text-[var(--nuit-texte2)] uppercase no-underline">
@@ -221,6 +228,7 @@ function Fiche({ evenement, tous }: { evenement: EvenementPublic; tous: Evenemen
             loading="lazy"
           />
         )}
+        </div>
       </article>
       {termine && suivantsArtistes.length > 0 && (
         <section className="mt-10 space-y-3">

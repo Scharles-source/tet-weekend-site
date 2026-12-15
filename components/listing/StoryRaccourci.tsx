@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { MapPin, X } from "lucide-react";
+import { useCouleurFlyer } from "@/components/listing/RefletFlyer";
+import { rgba } from "@/lib/listing/couleur-flyer";
 import { formaterKicker } from "@/lib/listing/dates";
 import { nomLieuAffiche } from "@/lib/listing/faits";
 import { flyerAllege, flyerStory } from "@/lib/listing/image-url";
@@ -47,6 +49,9 @@ export function StoryRaccourci({
 
   const total = evenements.length;
   const courant = index < total ? evenements[index] : undefined;
+  // Reflet assorti au flyer de la carte en cours (15 déc. 2026) : une
+  // teinte très douce de sa couleur dominante, par-dessus le fond flouté.
+  const couleurReflet = useCouleurFlyer(courant?.flyer?.publicUrl);
 
   const sourceDe = useCallback(
     (e: EvenementPublic): string | undefined => {
@@ -168,6 +173,14 @@ export function StoryRaccourci({
           className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover brightness-[.4] blur-[30px]"
         />
       )}
+
+      {/* Teinte du reflet : la couleur dominante du flyer en cours, à très
+          faible opacité, qui suit les cartes en douceur (600 ms). */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundColor: rgba(couleurReflet, 0.14), transition: "background-color 600ms ease" }}
+      />
 
       {/* Barres de progression : une par événement, la carte de sortie les montre toutes pleines */}
       <div className="relative flex gap-1.5 px-4 pt-4">

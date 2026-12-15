@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
+import { useCouleurFlyer } from "@/components/listing/RefletFlyer";
+import { rgba } from "@/lib/listing/couleur-flyer";
 import { formaterKicker } from "@/lib/listing/dates";
 import { nomLieuAffiche } from "@/lib/listing/faits";
 import type { EvenementPublic } from "@/lib/listing/types";
@@ -17,6 +19,10 @@ export function BanniereAccueil({ panneaux, email, auto = true }: { panneaux: Pa
   const [index, setIndex] = useState(0);
   const [depart, setDepart] = useState<number | null>(null);
   const courant = panneaux[index] ?? panneaux[0];
+  // Reflet assorti au flyer affiché (15 déc. 2026) : le halo derrière la
+  // carte prend la couleur dominante du flyer de la slide, en douceur
+  // (transition 600 ms) quand le carrousel change de slide.
+  const couleurReflet = useCouleurFlyer(courant?.evenement.flyer?.publicUrl);
 
   useEffect(() => {
     if (!auto || panneaux.length < 2) return;
@@ -63,6 +69,13 @@ export function BanniereAccueil({ panneaux, email, auto = true }: { panneaux: Pa
 
   return (
     <section aria-roledescription="carousel" aria-label="Featured" className="relative">
+      {/* Halo d'ambiance : la couleur du flyer de la slide affichée, en
+          reflet très doux derrière la carte — jamais un fond franc. */}
+      <div
+        aria-hidden
+        className="absolute inset-x-2 top-3 bottom-0 rounded-[32px]"
+        style={{ backgroundColor: rgba(couleurReflet, 0.16), filter: "blur(36px)", transition: "background-color 600ms ease" }}
+      />
       <article
         className="relative overflow-hidden rounded-[26px] shadow-[0_24px_48px_rgba(0,0,0,.45),0_8px_18px_rgba(0,0,0,.25)]"
         onTouchStart={(ev) => setDepart(ev.changedTouches[0]?.clientX ?? null)}
@@ -138,10 +151,10 @@ export function BanniereAccueil({ panneaux, email, auto = true }: { panneaux: Pa
 
 export function BanniereVide({ email }: { email: string }) {
   return (
-    <section className="rounded-[20px] border-2 border-dashed border-[#D8C6A4] bg-[#FFFDF8] px-5 py-8 text-center">
-      <h2 className="font-[family-name:var(--font-display)] text-[23px] font-black text-[#191410]">Your event here</h2>
-      <p className="mx-auto mt-2 max-w-sm text-sm text-[#4A4136]">The homepage banner, seen by every visitor. Sponsored placement</p>
-      <a href={`mailto:${email}?subject=Become%20a%20sponsor`} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#191410] px-4 text-sm font-semibold text-white no-underline">
+    <section className="rounded-[20px] border-2 border-dashed border-[var(--nuit-ligne)] bg-[var(--nuit-carte)] px-5 py-8 text-center">
+      <h2 className="font-[family-name:var(--font-display)] text-[23px] font-black text-[var(--nuit-texte)]">Your event here</h2>
+      <p className="mx-auto mt-2 max-w-sm text-sm text-[var(--nuit-texte2)]">The homepage banner, seen by every visitor. Sponsored placement</p>
+      <a href={`mailto:${email}?subject=Become%20a%20sponsor`} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[var(--accent)] px-4 text-sm font-bold text-[#1C1305] no-underline">
         Become a sponsor
       </a>
     </section>

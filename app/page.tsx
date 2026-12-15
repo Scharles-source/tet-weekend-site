@@ -3,6 +3,7 @@ import { AccueilPublic } from "@/components/listing/AccueilPublic";
 import { AccueilSeo } from "@/components/listing/AccueilSeo";
 import { Gabarit, MessageErreurDonnees } from "@/components/listing/Gabarit";
 import { RetraitApresMontage } from "@/components/listing/RetraitApresMontage";
+import { calculerAmbiances } from "@/lib/listing/ambiances";
 import { choisirBanniere } from "@/lib/listing/banniere";
 import { chargerAnnuaire, emailContact, evenementAllege } from "@/lib/listing/data";
 import { dansLeWeekend, estTermine } from "@/lib/listing/dates";
@@ -88,6 +89,9 @@ export default async function Accueil() {
   // Bandeau de dates de l'accueil : jours et comptes exacts, calculés sur la
   // liste complète — le client les affiche tels quels dès le premier rendu.
   const jours = joursAvecEvenements(aVenir);
+  // Ambiances de la nouvelle section d'accueil : compteurs et flyers
+  // représentatifs, eux aussi calculés sur la liste complète.
+  const ambiances = calculerAmbiances(aVenir);
   const email = await emailContact();
   return (
     <Gabarit large>
@@ -95,6 +99,7 @@ export default async function Accueil() {
         evenements={initiaux.map(evenementAllege)}
         jours={jours}
         panneaux={choisirBanniere(aVenir).map((p) => ({ ...p, evenement: evenementAllege(p.evenement) }))}
+        ambiances={ambiances}
         email={email}
       />
       {/* Couche SEO (décision de Smith, 14 déc. 2026) : rendue côté serveur

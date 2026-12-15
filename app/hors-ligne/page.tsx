@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Offline", robots: { index: false, fo
 /** Page affichée par l'application quand le téléphone n'a plus de réseau. */
 export default function HorsLigne() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-[#FBF7EF] px-6 text-center text-[#191410]">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[#0D0B09] px-6 text-center text-[#F3EDE6]">
       <h1 className="text-[28px] font-black">You&apos;re offline</h1>
       <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-[#6E6252]">
         Tèt Weekend needs a connection to show the latest parties. Check your network and try again.

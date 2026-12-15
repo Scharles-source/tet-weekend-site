@@ -3,6 +3,7 @@ import { SectionEvenements } from "@/components/admin/SectionEvenements";
 import { AccueilPublic } from "@/components/listing/AccueilPublic";
 import { BanniereVide } from "@/components/listing/BanniereAccueil";
 import { Gabarit } from "@/components/listing/Gabarit";
+import { calculerAmbiances } from "@/lib/listing/ambiances";
 import { joursAvecEvenements } from "@/lib/listing/jours";
 import type { EvenementPublic } from "@/lib/listing/types";
 
@@ -25,6 +26,7 @@ export default function ApercuTheme() {
             { evenement: sponsor, sponsorise: true },
             { evenement: tendance, sponsorise: false },
           ]}
+          ambiances={calculerAmbiances([sponsor, tendance, suite])}
           email={EMAIL}
         />
         <div className="mt-8">

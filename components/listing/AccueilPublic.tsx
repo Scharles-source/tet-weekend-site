@@ -5,6 +5,8 @@ import { Affiche } from "@/components/listing/Affiche";
 import { BanniereAccueil, type Panneau } from "@/components/listing/BanniereAccueil";
 import { usePosition } from "@/components/listing/PositionFil";
 import { StoryRaccourci } from "@/components/listing/StoryRaccourci";
+import { appartientAmbiance, cartesAmbiance, defAmbiance, type AmbianceResume } from "@/lib/listing/ambiances";
+import { flyerAllege } from "@/lib/listing/image-url";
 import { cleJour, grouperParJour, libelleGroupeJour, type JourEvenements } from "@/lib/listing/jours";
 import {
   RACCOURCIS,
@@ -28,6 +30,7 @@ export function AccueilPublic({
   evenements: evenementsInitiaux,
   jours,
   panneaux,
+  ambiances,
   email,
 }: {
   evenements: EvenementPublic[];
@@ -35,6 +38,8 @@ export function AccueilPublic({
   jours: JourEvenements[];
   /** Panneaux du carrousel vedette en haut de l'accueil (sponsorisés, puis trending). */
   panneaux: Panneau[];
+  /** Ambiances réelles du catalogue (compteurs et flyers représentatifs, calculés côté serveur). */
+  ambiances: AmbianceResume[];
   email: string;
 }) {
   // Le fil montre TOUT, groupé par jour (fil infini, demande de Smith,
@@ -84,15 +89,21 @@ export function AccueilPublic({
   // choisie restreint le fil aux jours concernés ; sans filtre, le fil
   // montre tout, comme avant. La story ouverte par un raccourci dépose
   // l'utilisateur ici, avec le filtre du raccourci appliqué.
-  type Filtre = { type: "periode"; periode: RaccourciPeriode } | { type: "jour"; cle: string };
+  type Filtre =
+    | { type: "periode"; periode: RaccourciPeriode }
+    | { type: "jour"; cle: string }
+    | { type: "categorie"; ambiance: string };
   const [filtre, setFiltre] = useState<Filtre | null>(null);
-  const [story, setStory] = useState<{ raccourci: RaccourciPeriode; cartes: EvenementPublic[] } | null>(null);
+  // La story est générique : un raccourci de dates ou une ambiance, avec le
+  // filtre à appliquer à la liste quand elle se ferme.
+  const [story, setStory] = useState<{ entete: string; sortie: string; cartes: EvenementPublic[]; filtre: Filtre } | null>(null);
   const listeRef = useRef<HTMLElement | null>(null);
   const champDate = useRef<HTMLInputElement | null>(null);
 
   const evenementsFiltres = useMemo(() => {
     if (!filtre) return evenements;
     if (filtre.type === "jour") return evenements.filter((e) => cleJour(e.date_debut, e.fuseau) === filtre.cle);
+    if (filtre.type === "categorie") return evenements.filter((e) => appartientAmbiance(e, filtre.ambiance));
     return evenements.filter((e) => appartientAuRaccourci(e, filtre.periode));
   }, [evenements, filtre]);
 
@@ -290,14 +301,42 @@ export function AccueilPublic({
     }
     const cartes = cartesStory(listeBase, periode);
     if (cartes.length >= SEUIL_STORY) {
-      setStory({ raccourci: periode, cartes });
+      const meta = metaRaccourci(periode);
+      setStory({ entete: meta.entete, sortie: meta.sortie, cartes, filtre: { type: "periode", periode } });
     } else {
       appliquerFiltre({ type: "periode", periode }, true);
     }
   }
 
+  // Anneaux d'ambiance : même mécanique que les raccourcis — la story de
+  // l'ambiance si elle a assez d'événements, sinon la liste filtrée.
+  // Retoucher l'anneau de l'ambiance active retire le filtre.
+  function toucherAmbiance(id: string) {
+    if (filtre?.type === "categorie" && filtre.ambiance === id) {
+      appliquerFiltre(null);
+      return;
+    }
+    const def = defAmbiance(id);
+    if (!def) return;
+    const cartes = cartesAmbiance(listeBase, id);
+    if (cartes.length >= SEUIL_STORY) {
+      setStory({ entete: def.entete, sortie: def.sortie, cartes, filtre: { type: "categorie", ambiance: id } });
+    } else {
+      appliquerFiltre({ type: "categorie", ambiance: id }, true);
+    }
+  }
+
+  // Rangée des catégories : pas de story, le tap filtre directement la liste.
+  function toucherCategorie(id: string) {
+    if (filtre?.type === "categorie" && filtre.ambiance === id) {
+      appliquerFiltre(null);
+      return;
+    }
+    appliquerFiltre({ type: "categorie", ambiance: id }, true);
+  }
+
   function fermerStory(defiler = false) {
-    if (story) appliquerFiltre({ type: "periode", periode: story.raccourci }, defiler);
+    if (story) appliquerFiltre(story.filtre, defiler);
     setStory(null);
   }
 
@@ -314,9 +353,11 @@ export function AccueilPublic({
   const libelleFiltre =
     filtre?.type === "periode"
       ? metaRaccourci(filtre.periode).bouton
-      : filtre?.type === "jour"
-        ? libelleDateChoisie
-        : null;
+      : filtre?.type === "categorie"
+        ? (defAmbiance(filtre.ambiance)?.nomLong ?? null)
+        : filtre?.type === "jour"
+          ? libelleDateChoisie
+          : null;
 
   // Le deuxième segment dit « All of Haiti » tant que le visiteur est en
   // Haïti (ou pas encore situé : le site y est ancré par défaut) ; ailleurs,
@@ -348,7 +389,7 @@ export function AccueilPublic({
           global, fixe, mesure 57 px bordure comprise en mobile, 65 px dès
           768 px) : le visiteur navigue dans le fil par jour, sans remonter
           en haut de la page. */}
-      <div className="sticky top-[57px] z-30 order-3 -mx-[var(--page-px)] mt-3 border-b border-[var(--nuit-ligne)] bg-[rgba(250,250,247,0.92)] px-[var(--page-px)] pt-2.5 pb-2.5 backdrop-blur-lg md:top-[65px] lg:order-2 lg:mt-5 lg:pt-3 lg:pb-3">
+      <div className="sticky top-[57px] z-30 order-3 -mx-[var(--page-px)] mt-3 border-b border-[var(--nuit-ligne)] bg-[rgba(13,11,9,0.92)] px-[var(--page-px)] pt-2.5 pb-2.5 backdrop-blur-lg md:top-[65px] lg:order-2 lg:mt-5 lg:pt-3 lg:pb-3">
       {/* Raccourcis de dates (mobile seulement) : « Ce soir », « Demain »,
           « Ce week-end » ouvrent la story (ou la liste filtrée quand le
           raccourci compte peu d'événements) ; « Une date… » ouvre le
@@ -461,9 +502,82 @@ export function AccueilPublic({
         <BanniereAccueil panneaux={panneaux} email={email} />
       </section>
 
+      {/* « Explorer par ambiance » (maquette fusion validée par Smith,
+          15 déc. 2026) : anneaux façon stories, un par ambiance réelle du
+          catalogue — compteurs et flyers représentatifs calculés côté
+          serveur. Le tap ouvre la story de l'ambiance (ou la liste filtrée
+          sous le seuil de story). */}
+      {ambiances.length > 0 && (
+        <section className="order-4 mt-8 lg:mt-11" aria-label="Explorer par ambiance">
+          <h2 className="text-[13px] font-extrabold tracking-[2.2px] text-[var(--nuit-texte)] uppercase">Explorer par ambiance</h2>
+          <div className="no-scrollbar -mx-[var(--page-px)] mt-4 flex gap-4 overflow-x-auto px-[var(--page-px)] pb-2">
+            {ambiances.map((a) => {
+              const actif =
+                (filtre?.type === "categorie" && filtre.ambiance === a.id) ||
+                (a.id === "ce-soir" && filtre?.type === "periode" && filtre.periode === "ce-soir");
+              return (
+                <button key={a.id} type="button" aria-pressed={actif} onClick={() => toucherAmbiance(a.id)} className="w-[70px] shrink-0 cursor-pointer text-center">
+                  <span
+                    className="relative mx-auto block h-[62px] w-[62px] rounded-full p-[3px]"
+                    style={{ background: "conic-gradient(from 210deg, #F5A623, #FF5A3C, #F5A623)" }}
+                  >
+                    {a.flyer ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={flyerAllege(a.flyer, 128)} alt="" aria-hidden loading="lazy" decoding="async" className="h-full w-full rounded-full border-2 border-[var(--nuit-fond)] object-cover" />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[var(--nuit-fond)] bg-[var(--nuit-carte2)] font-[family-name:var(--font-display)] text-lg font-black text-[var(--accent)]">
+                        {a.nom.charAt(0)}
+                      </span>
+                    )}
+                    {a.live && (
+                      <span className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 rounded-md border-2 border-[var(--nuit-fond)] bg-[#FF3B30] px-1.5 py-px text-[8.5px] font-extrabold tracking-[1px] whitespace-nowrap text-white">
+                        ● LIVE
+                      </span>
+                    )}
+                  </span>
+                  <span className={`mt-2.5 block text-[11.5px] font-bold ${actif ? "text-[var(--accent-texte)]" : "text-[var(--nuit-texte)]"}`}>{a.nom}</span>
+                  <span className="block text-[10.5px] text-[var(--nuit-muet)]">
+                    {a.id === "ce-soir" ? `${a.compte} événement${a.compte > 1 ? "s" : ""}` : `${a.compte} à venir`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Rangée des catégories, compteurs réels : le tap filtre la liste. */}
+      {ambiances.some((a) => a.id !== "ce-soir") && (
+        <section className="order-5 mt-6 lg:mt-8" aria-label="Catégories">
+          <h2 className="text-[13px] font-extrabold tracking-[2.2px] text-[var(--nuit-texte)] uppercase">Catégories</h2>
+          <div className="no-scrollbar -mx-[var(--page-px)] mt-3.5 flex gap-2 overflow-x-auto px-[var(--page-px)] pb-1">
+            {ambiances
+              .filter((a) => a.id !== "ce-soir")
+              .map((a) => {
+                const actif = filtre?.type === "categorie" && filtre.ambiance === a.id;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    aria-pressed={actif}
+                    onClick={() => toucherCategorie(a.id)}
+                    className={`shrink-0 cursor-pointer rounded-full px-4 py-2.5 text-sm whitespace-nowrap ${
+                      actif
+                        ? "bg-[var(--nuit-texte)] font-bold text-[var(--encre)]"
+                        : "border border-[var(--nuit-ligne)] bg-[var(--nuit-carte)] font-semibold text-[var(--nuit-texte)]"
+                    }`}
+                  >
+                    {a.nomLong} · <span className={actif ? "text-[var(--encre)]" : "text-[var(--accent)]"}>{a.compte}</span>
+                  </button>
+                );
+              })}
+          </div>
+        </section>
+      )}
+
       {/* Le fil infini : tous les événements à venir, groupés par jour —
           ou seulement les jours du raccourci/date choisi sur mobile. */}
-      <section ref={listeRef} className="order-4 mt-9 scroll-mt-[184px] lg:mt-12 lg:scroll-mt-[218px]">
+      <section ref={listeRef} className="order-6 mt-9 scroll-mt-[184px] lg:mt-12 lg:scroll-mt-[218px]">
         <div className="mb-3.5 flex items-baseline justify-between gap-3 lg:mb-5">
           <h2 className="font-[family-name:var(--font-display)] text-2xl font-black tracking-tight text-[var(--nuit-texte)] lg:text-[30px]">
             {libelleFiltre ?? (mode === "proche" ? "Near you" : libelleTout)}
@@ -512,15 +626,15 @@ export function AccueilPublic({
         )}
       </section>
 
-      {/* Story plein écran d'un raccourci : état d'interface par-dessus
-          l'accueil. La fermer (✕ ou carte de sortie) applique le filtre du
-          raccourci à la liste ; la carte de sortie fait aussi défiler
-          jusqu'à la liste. */}
+      {/* Story plein écran d'un raccourci ou d'une ambiance : état
+          d'interface par-dessus l'accueil. La fermer (✕ ou carte de
+          sortie) applique son filtre à la liste ; la carte de sortie fait
+          aussi défiler jusqu'à la liste. */}
       {story && (
         <StoryRaccourci
-          entete={metaRaccourci(story.raccourci).entete}
+          entete={story.entete}
           evenements={story.cartes}
-          libelleSortie={metaRaccourci(story.raccourci).sortie}
+          libelleSortie={story.sortie}
           onFermer={() => fermerStory()}
           onSortie={() => fermerStory(true)}
         />

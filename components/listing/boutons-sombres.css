@@ -1,8 +1,13 @@
-/* Boutons neutres des pages publiques : l'accent ambre unique (--accent) reste tel
-   quel pour les boutons d'action ; --bouton sert aux boutons neutres foncés
-   (formulaire, installation) — encre sur le thème clair, contraste voulu. */
+/* Boutons neutres des pages publiques : l'accent orange unique (--accent) reste tel
+   quel pour les boutons d'action ; --bouton sert aux boutons neutres
+   (formulaire, installation) — surface claire sur le thème noir (15 déc. 2026),
+   avec le texte forcé en quasi-noir : les composants y écrivent « text-white »,
+   illisible sur une surface claire. */
 .theme-nuit {
-  --bouton: #17171C;
+  --bouton: #F3EDE6;
+}
+.theme-nuit .bg-\[var\(--bouton\)\] {
+  color: #171310;
 }
 .theme-nuit .border-\[var\(--accent\)\] {
   border-color: var(--accent);
