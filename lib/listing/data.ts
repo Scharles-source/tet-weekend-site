@@ -3,6 +3,7 @@ import { estTermine, formaterQuand } from "./dates.ts";
 import { lieuDepuisDescription } from "./faits.ts";
 import { rangsParVille } from "./preuve.ts";
 import { signauxRarete } from "./rarete.ts";
+import { prixAffichable } from "./recherche.ts";
 import { nomVilleCanonique } from "./villes.ts";
 import type { ArtistePublic, EvenementPublic, FlyerPublic, LieuPublic } from "./types.ts";
 
@@ -240,7 +241,7 @@ export function evenementAllege(e: EvenementPublic): EvenementPublic {
   return {
     ...e,
     description: null,
-    prix: null,
+    prix: prixAffichable(e.prix),
     source: null,
     source_url: null,
     source_account: null,

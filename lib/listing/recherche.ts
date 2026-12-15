@@ -31,6 +31,26 @@ export function estGratuit(prix: string | null): boolean {
   return prix ? /\b(gratuit|libre|free)\b/.test(normaliser(prix)) : false;
 }
 
+/**
+ * Prix affichable dans les vues compactes (story, bannière) : le champ prix est
+ * en texte libre et contient parfois un lien de billetterie, un numéro de
+ * téléphone ou une phrase entière. On ne garde qu'une valeur courte qui
+ * ressemble à un prix : aucune URL, aucun renvoi Eventbrite, aucun numéro de
+ * téléphone, 40 caractères maximum, et il faut un montant (un chiffre) ou une
+ * mention de gratuité. « Gratuit », « Entrée libre », « 1 000 HTG », « $35 »,
+ * « 25 USD » passent ; « Billets sur Posh », « RSVP : +509 … » deviennent absents.
+ */
+export function prixAffichable(prix: string | null): string | null {
+  if (!prix) return null;
+  const valeur = prix.trim();
+  if (!valeur || valeur.length > 40) return null;
+  if (/https?:\/\/|www\.|eventbrite/i.test(valeur)) return null;
+  if (/\b\S+\.(com|net|org|io|co|ht|gl|ly|me)\b/i.test(valeur)) return null;
+  if (/\d{4}[\s-]\d{4}/.test(valeur)) return null;
+  if (!/\d/.test(valeur) && !estGratuit(valeur)) return null;
+  return valeur;
+}
+
 function contientTout(texte: string, mots: string[]): boolean {
   const t = normaliser(texte);
   return mots.every((m) => t.includes(m));
