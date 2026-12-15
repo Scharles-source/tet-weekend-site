@@ -13,8 +13,8 @@ type Mode = "proche" | "tout";
 /** Morceaux du fil infini : le fil révèle les événements par paquets de 18, au fil du défilement. */
 const TAILLE_MORCEAU = 18;
 
-const SEG_ON = "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--nuit-texte)] px-4 text-sm font-bold text-[var(--encre)]";
-const SEG_OFF = "flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-[var(--nuit-muet)]";
+const SEG_ON = "flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--nuit-texte)] px-4 text-sm font-bold text-[var(--encre)] lg:min-h-11";
+const SEG_OFF = "flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold text-[var(--nuit-muet)] lg:min-h-11";
 
 export function AccueilPublic({
   evenements: evenementsInitiaux,
@@ -256,16 +256,17 @@ export function AccueilPublic({
   return (
     <div>
       <header className="max-w-[640px]">
-        <h1 className="mt-2 font-[family-name:var(--font-display)] text-[40px] leading-[1.02] font-black tracking-tight text-balance text-[var(--nuit-texte)] lg:text-[60px]">
+        <h1 className="mt-1 font-[family-name:var(--font-display)] text-[33px] leading-[1.02] font-black tracking-tight text-balance text-[var(--nuit-texte)] lg:mt-2 lg:text-[60px]">
           Partying <span className="text-[var(--accent-texte)]">in Haiti</span>
         </h1>
-        <p className="mt-2 text-[15px] leading-snug text-[var(--nuit-muet)] lg:text-[17px]">What&apos;s on, and what&apos;s close to you.</p>
+        <p className="mt-1.5 text-sm leading-snug text-[var(--nuit-muet)] lg:mt-2 lg:text-[17px]">What&apos;s on, and what&apos;s close to you.</p>
       </header>
 
       {/* Dates + portée, collées sous l'en-tête dès que la page défile (l'en-tête
-          global, fixe, mesure 65 px bordure comprise) : le visiteur navigue
-          dans le fil par jour, sans remonter en haut de la page. */}
-      <div className="sticky top-[65px] z-30 -mx-[var(--page-px)] mt-5 border-b border-[var(--nuit-ligne)] bg-[rgba(250,250,247,0.92)] px-[var(--page-px)] pt-3 pb-3 backdrop-blur-lg">
+          global, fixe, mesure 57 px bordure comprise en mobile, 65 px dès
+          768 px) : le visiteur navigue dans le fil par jour, sans remonter
+          en haut de la page. */}
+      <div className="sticky top-[57px] z-30 -mx-[var(--page-px)] mt-3 border-b border-[var(--nuit-ligne)] bg-[rgba(250,250,247,0.92)] px-[var(--page-px)] pt-2.5 pb-2.5 backdrop-blur-lg md:top-[65px] lg:mt-5 lg:pt-3 lg:pb-3">
       {/* Bandeau de dates : seuls les jours qui ont des événements. Chaque
           case fait défiler le fil jusqu'au groupe de ce jour. */}
       {jours.length > 0 && (
@@ -278,7 +279,7 @@ export function AccueilPublic({
                 type="button"
                 aria-pressed={actif}
                 onClick={() => allerAuJour(j.cle)}
-                className={`flex min-w-[64px] shrink-0 flex-col items-center rounded-2xl px-3 py-2.5 ${
+                className={`flex min-w-[56px] shrink-0 flex-col items-center rounded-2xl px-2.5 py-2 lg:min-w-[64px] lg:px-3 lg:py-2.5 ${
                   actif
                     ? "bg-[var(--nuit-texte)] text-[var(--encre)]"
                     : "cursor-pointer border border-[var(--nuit-ligne)] bg-[var(--nuit-carte)] text-[var(--nuit-texte)]"
@@ -287,7 +288,7 @@ export function AccueilPublic({
                 <span className={`text-[10px] font-bold tracking-[0.12em] uppercase ${actif ? "text-[var(--encre2)]" : "text-[var(--nuit-muet)]"}`}>
                   {j.aujourdhui ? "Tonight" : j.nom}
                 </span>
-                <span className="mt-1 text-[19px] leading-none font-extrabold">{j.numero}</span>
+                <span className="mt-0.5 text-[17px] leading-none font-extrabold lg:mt-1 lg:text-[19px]">{j.numero}</span>
               </button>
             );
           })}
@@ -295,7 +296,7 @@ export function AccueilPublic({
       )}
 
       {/* Près de moi, ou tout le catalogue. */}
-      <div className={`${jours.length > 0 ? "mt-3" : ""} flex rounded-full border border-[var(--nuit-ligne)] bg-[var(--nuit-carte2)] p-1`} role="group" aria-label="Near me or everywhere">
+      <div className={`${jours.length > 0 ? "mt-2.5 lg:mt-3" : ""} flex rounded-full border border-[var(--nuit-ligne)] bg-[var(--nuit-carte2)] p-1`} role="group" aria-label="Near me or everywhere">
         <button type="button" aria-pressed={mode === "proche"} onClick={() => changerMode("proche")} className={mode === "proche" ? SEG_ON : SEG_OFF}>
           {mode === "proche" && (
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -345,7 +346,7 @@ export function AccueilPublic({
                   if (el) sections.current.set(g.jour.cle, el);
                   else sections.current.delete(g.jour.cle);
                 }}
-                className="mt-8 scroll-mt-[218px] first:mt-0"
+                className="mt-8 scroll-mt-[184px] first:mt-0 lg:scroll-mt-[218px]"
                 aria-label={libelleGroupeJour(g.jour)}
               >
                 <div className="mb-3.5 flex items-baseline justify-between gap-3">

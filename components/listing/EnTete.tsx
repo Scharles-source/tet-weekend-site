@@ -21,12 +21,12 @@ export function EnTete({ large = false }: { large?: boolean; email?: string }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--nuit-ligne)] bg-[var(--nuit-fond)]">
-      <div className={`mx-auto flex h-16 w-full ${largeur} items-center justify-between gap-4 px-[var(--page-px)]`}>
+      <div className={`mx-auto flex h-14 w-full ${largeur} items-center justify-between gap-4 px-[var(--page-px)] md:h-16`}>
         <Logo />
         {/* Mobile : devenir partenaire / proposer un événement (la recherche vit dans la barre du bas) */}
         <Link
           href="/ajouter-evenement"
-          className="flex h-10 items-center rounded-full bg-[var(--accent)] px-4 text-[14px] font-extrabold text-[#1C1305] shadow-[0_4px_12px_rgba(0,0,0,.35)] no-underline md:hidden"
+          className="flex h-9 items-center rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-extrabold text-[#1C1305] shadow-[0_4px_12px_rgba(0,0,0,.35)] no-underline md:hidden"
         >
           Become a partner
         </Link>
