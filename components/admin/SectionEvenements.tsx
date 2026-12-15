@@ -19,6 +19,7 @@ import {
   enregistrerEvenement,
   importerFlyerDepuisUrl,
   masquerFlyer,
+  publierSelection,
   reafficherFlyer,
   receptionnerFlyer,
 } from "@/app/admin/actions";
@@ -136,7 +137,14 @@ type Dialogue =
   | null
   | { type: "supprimer" | "masquer"; evenement: EvenementAdmin }
   | { type: "quitter"; suite: () => void }
-  | { type: "apercu"; evenement: EvenementPublic };
+  | { type: "apercu"; evenement: EvenementPublic }
+  | { type: "publier-selection"; ids: string[] };
+
+interface BilanPublication {
+  publies: number;
+  ignores: { id: string; titre: string }[];
+  echecs: { id: string; titre: string; erreur: string }[];
+}
 
 export function SectionEvenements({
   lieux,
@@ -178,6 +186,8 @@ export function SectionEvenements({
   const [urlDistante, setUrlDistante] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [dialogue, setDialogue] = useState<Dialogue>(null);
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+  const [bilanPublication, setBilanPublication] = useState<BilanPublication | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [enregistreA, setEnregistreA] = useState<string | null>(null);
   const [lieuTexte, setLieuTexte] = useState("");
@@ -290,6 +300,47 @@ export function SectionEvenements({
     setFiltreStatut(deja ? "" : statut);
     setFiltreQuand(deja ? "" : quand);
     setFiltreFlyer(false);
+  }
+
+  // Sélection multiple : seuls les brouillons de la liste affichée
+  // (filtres en cours) sont sélectionnables et publiables en masse.
+  const brouillonsAffiches = filtres.filter((e) => e.statut === "brouillon");
+  const selectionAffichee = brouillonsAffiches.filter((e) => selection.has(e.id));
+  const nbSelection = selectionAffichee.length;
+  const toutSelectionne = brouillonsAffiches.length > 0 && nbSelection === brouillonsAffiches.length;
+
+  function basculerSelection(id: string) {
+    setSelection((actuel) => {
+      const suivant = new Set(actuel);
+      if (suivant.has(id)) suivant.delete(id);
+      else suivant.add(id);
+      return suivant;
+    });
+  }
+
+  function basculerToutSelectionner() {
+    setSelection((actuel) => {
+      const suivant = new Set(actuel);
+      if (toutSelectionne) for (const e of brouillonsAffiches) suivant.delete(e.id);
+      else for (const e of brouillonsAffiches) suivant.add(e.id);
+      return suivant;
+    });
+  }
+
+  function confirmerPublicationSelection(ids: string[]) {
+    setDialogue(null);
+    setErreur(null);
+    setBilanPublication(null);
+    start(async () => {
+      const res = await publierSelection(ids);
+      if (!res.ok) {
+        setErreur(res.erreur);
+        return;
+      }
+      setBilanPublication(res.bilan);
+      setSelection(new Set());
+      router.refresh();
+    });
   }
 
   function executer(action: () => Promise<{ ok: boolean; erreur?: string }>) {
@@ -428,9 +479,64 @@ export function SectionEvenements({
             </label>
           </div>
           <p className="text-[12.5px] text-[#5B6472]">{filtres.length} événement{filtres.length > 1 ? "s" : ""}</p>
+          {brouillonsAffiches.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border-[1.5px] border-[#E3E6EC] bg-white px-3 py-2">
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[13.5px] font-semibold text-[#12161F]">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 shrink-0 accent-[#1D3FD8]"
+                  checked={toutSelectionne}
+                  ref={(el) => {
+                    if (el) el.indeterminate = nbSelection > 0 && !toutSelectionne;
+                  }}
+                  onChange={basculerToutSelectionner}
+                />
+                Tout sélectionner
+              </label>
+              <span className="text-[13px] text-[#5B6472]" aria-live="polite">{nbSelection} sélectionné{nbSelection > 1 ? "s" : ""}</span>
+              {nbSelection > 0 && (
+                <button type="button" className="min-h-10 text-[13px] font-semibold text-[#1D3FD8]" onClick={() => setSelection(new Set())}>Tout décocher</button>
+              )}
+              <button
+                type="button"
+                className={`${BTN_PRIMAIRE} ml-auto`}
+                disabled={nbSelection === 0 || pending}
+                onClick={() => { if (nbSelection > 0) setDialogue({ type: "publier-selection", ids: selectionAffichee.map((e) => e.id) }); }}
+              >
+                Publier la sélection ({nbSelection})
+              </button>
+            </div>
+          )}
         </div>
 
         {erreur && <p className="text-[13px] text-[#D92D20]">{erreur}</p>}
+
+        {bilanPublication && (
+          <section className={`${CARTE} space-y-2 p-4`} role="status">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-[14px] font-semibold text-[#12161F]">
+                {bilanPublication.publies > 0
+                  ? `${bilanPublication.publies} événement${bilanPublication.publies > 1 ? "s" : ""} publié${bilanPublication.publies > 1 ? "s" : ""}`
+                  : "Aucun événement publié"}
+              </p>
+              <button type="button" aria-label="Fermer le bilan" className="flex h-9 w-9 shrink-0 items-center justify-center" onClick={() => setBilanPublication(null)}>
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+            {bilanPublication.ignores.length > 0 && (
+              <p className="text-[13px] text-[#92400E]">
+                Ignoré{bilanPublication.ignores.length > 1 ? "s" : ""} (déjà publié{bilanPublication.ignores.length > 1 ? "s" : ""} ou retiré{bilanPublication.ignores.length > 1 ? "s" : ""} entre-temps) : {bilanPublication.ignores.map((i) => i.titre).join(", ")}
+              </p>
+            )}
+            {bilanPublication.echecs.length > 0 && (
+              <ul className="space-y-1 text-[13px] text-[#D92D20]">
+                {bilanPublication.echecs.map((e) => (
+                  <li key={e.id}>{e.titre} — {e.erreur}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {filtres.length === 0 ? (
           <div className="rounded-[20px] border-2 border-dashed border-[#AEB4C0] bg-[#F3F4F7] px-5 py-10 text-center">
@@ -445,6 +551,9 @@ export function SectionEvenements({
                 evenement={e}
                 lieu={lieux.find((l) => l.id === e.venue_id)?.nom ?? null}
                 artistes={artistes.filter((a) => e.artist_ids.includes(a.id)).map((a) => a.nom)}
+                selectionnable={e.statut === "brouillon"}
+                selectionne={selection.has(e.id)}
+                onBasculerSelection={() => basculerSelection(e.id)}
                 menuOuvert={menuId === e.id}
                 onMenu={() => setMenuId(menuId === e.id ? null : e.id)}
                 onModifier={() => { setMenuId(null); ouvrirFormulaire(depuisEvenement(e)); }}
@@ -460,6 +569,15 @@ export function SectionEvenements({
           </ul>
         )}
         {menuId && <button type="button" aria-label="Fermer le menu" className="fixed inset-0 z-20 cursor-default" onClick={() => setMenuId(null)} />}
+        {dialogue?.type === "publier-selection" && (
+          <Modal titre={`Publier ces ${dialogue.ids.length} événement${dialogue.ids.length > 1 ? "s" : ""} ?`} onFermer={() => setDialogue(null)}>
+            <p className="text-[14px] text-[#3C4452]">Ils deviendront visibles sur le site. Un événement sans flyer ou déjà publié entre-temps sera ignoré et signalé dans le bilan.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" className={BTN_SECONDAIRE} onClick={() => setDialogue(null)}>Annuler</button>
+              <button type="button" className={BTN_PRIMAIRE} disabled={pending} onClick={() => confirmerPublicationSelection(dialogue.ids)}>Publier</button>
+            </div>
+          </Modal>
+        )}
         {dialogue?.type === "supprimer" && (
           <Modal titre={`Supprimer « ${dialogue.evenement.titre} » ?`} onFermer={() => setDialogue(null)}>
             <p className="text-[14px] text-[#3C4452]">L&apos;événement sera retiré. Il disparaît du site et reste dans l&apos;admin avec le statut retiré.</p>
@@ -828,6 +946,9 @@ function Ligne({
   evenement,
   lieu,
   artistes,
+  selectionnable,
+  selectionne,
+  onBasculerSelection,
   menuOuvert,
   onMenu,
   onModifier,
@@ -842,6 +963,9 @@ function Ligne({
   evenement: EvenementAdmin;
   lieu: string | null;
   artistes: string[];
+  selectionnable: boolean;
+  selectionne: boolean;
+  onBasculerSelection: () => void;
   menuOuvert: boolean;
   onMenu: () => void;
   onModifier: () => void;
@@ -860,7 +984,20 @@ function Ligne({
   const categorie = nomCategorie(evenement.categorie);
   const flyerVisible = Boolean(evenement.flyer_url) && !evenement.flyer_hidden_at;
   return (
-    <li className={`${CARTE} relative flex flex-wrap items-center gap-3 p-3.5 ${menuOuvert ? "z-40" : ""}`}>
+    <li className={`${CARTE} relative flex flex-wrap items-center gap-3 p-3.5 ${menuOuvert ? "z-40" : ""} ${selectionne ? "outline-2 outline-solid outline-[#1D3FD8]" : ""}`}>
+      {selectionnable ? (
+        <label className="flex min-h-11 w-8 shrink-0 cursor-pointer items-center justify-center self-center">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-[#1D3FD8]"
+            checked={selectionne}
+            onChange={onBasculerSelection}
+            aria-label={`Sélectionner « ${evenement.titre} »`}
+          />
+        </label>
+      ) : (
+        <span className="w-8 shrink-0" aria-hidden />
+      )}
       <Vignette titre={evenement.titre} url={flyerVisible ? evenement.flyer_url : null} masque={Boolean(evenement.flyer_hidden_at)} />
       <span className="flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl bg-[#E7ECFF]">
         <span className="font-[family-name:var(--font-display)] text-[17px] leading-none font-black text-[#12161F]">{pastille.jour}</span>

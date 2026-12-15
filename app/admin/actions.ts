@@ -72,6 +72,61 @@ export async function changerStatut(input: {
   }
 }
 
+export interface BilanPublicationGroupee {
+  publies: number;
+  ignores: { id: string; titre: string }[];
+  echecs: { id: string; titre: string; erreur: string }[];
+}
+
+// Publication en masse depuis la liste admin : même logique que le bouton
+// Publier individuel (changerStatut) — même règle du flyer obligatoire,
+// même rafraîchissement, une seule fois à la fin. Un événement qui n'est
+// plus un brouillon au moment de publier est ignoré, jamais forcé.
+export async function publierSelection(ids: string[]): Promise<{ ok: true; bilan: BilanPublicationGroupee } | { ok: false; erreur: string }> {
+  try {
+    await exigerAdmin();
+    const uniques = [...new Set(ids.filter((id) => typeof id === "string" && id.trim()))].slice(0, 200);
+    if (uniques.length === 0) return { ok: false, erreur: "Aucun événement sélectionné." };
+    const supabase = await clientServeur();
+    const bilan: BilanPublicationGroupee = { publies: 0, ignores: [], echecs: [] };
+    for (const id of uniques) {
+      const { data: evt } = await supabase.from("events").select("titre, statut, flyer_storage_path, flyer_url").eq("id", id).maybeSingle();
+      if (!evt) {
+        bilan.echecs.push({ id, titre: "Événement introuvable", erreur: "Événement introuvable." });
+        continue;
+      }
+      const titre = typeof evt.titre === "string" ? evt.titre : "";
+      if (evt.statut !== "brouillon") {
+        bilan.ignores.push({ id, titre });
+        continue;
+      }
+      if (!evt.flyer_storage_path && !evt.flyer_url) {
+        bilan.echecs.push({ id, titre, erreur: "Publication refusée : un flyer est obligatoire pour publier un événement." });
+        continue;
+      }
+      const { data: maj, error } = await supabase
+        .from("events")
+        .update({ statut: "publie", a_verifier: false })
+        .eq("id", id)
+        .eq("statut", "brouillon")
+        .select("id");
+      if (error) {
+        bilan.echecs.push({ id, titre, erreur: erreurDe(error) });
+        continue;
+      }
+      if (!maj || maj.length === 0) {
+        bilan.ignores.push({ id, titre });
+        continue;
+      }
+      bilan.publies += 1;
+    }
+    if (bilan.publies > 0) rafraichir();
+    return { ok: true, bilan };
+  } catch (e) {
+    return { ok: false, erreur: erreurDe(e) };
+  }
+}
+
 export async function enregistrerLieu(input: {
   id?: string | null;
   champs: Record<string, unknown>;
