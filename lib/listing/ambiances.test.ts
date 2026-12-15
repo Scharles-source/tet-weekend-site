@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appartientAmbiance, calculerAmbiances, cartesAmbiance } from "./ambiances.ts";
+import { appartientAmbiance, calculerAmbiances } from "./ambiances.ts";
 
 // Mardi 15 décembre 2026, 17 h à Port-au-Prince (22 h UTC).
 const MAINTENANT = new Date("2026-12-15T22:00:00Z");
@@ -69,13 +69,4 @@ test("calculerAmbiances : le flyer représentatif est celui du plus « trending 
     MAINTENANT,
   );
   assert.equal(resumes.find((r) => r.id === "concerts")?.flyer, "https://x/partage.jpg");
-});
-
-test("cartesAmbiance : filtrées, triées trending, plafonnées à 12", () => {
-  const beaucoup = Array.from({ length: 15 }, (_, i) =>
-    evenement({ titre: `Bal ${i}`, categorie: "bals", date_debut: `2026-12-${19 + (i % 3)}T01:00:00Z` }),
-  );
-  const cartes = cartesAmbiance(beaucoup, "bals", MAINTENANT);
-  assert.equal(cartes.length, 12);
-  assert.ok(cartes.every((c) => c.categorie === "bals"));
 });

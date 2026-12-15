@@ -4,17 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Affiche } from "@/components/listing/Affiche";
 import { BanniereAccueil, type Panneau } from "@/components/listing/BanniereAccueil";
 import { usePosition } from "@/components/listing/PositionFil";
-import { StoryRaccourci } from "@/components/listing/StoryRaccourci";
-import { appartientAmbiance, cartesAmbiance, defAmbiance, type AmbianceResume } from "@/lib/listing/ambiances";
+import { appartientAmbiance, defAmbiance, type AmbianceResume } from "@/lib/listing/ambiances";
 import { flyerAllege } from "@/lib/listing/image-url";
 import { cleJour, grouperParJour, libelleGroupeJour, type JourEvenements } from "@/lib/listing/jours";
-import {
-  RACCOURCIS,
-  SEUIL_STORY,
-  appartientAuRaccourci,
-  cartesStory,
-  type RaccourciPeriode,
-} from "@/lib/listing/raccourcis";
+import { RACCOURCIS, appartientAuRaccourci, type RaccourciPeriode } from "@/lib/listing/raccourcis";
 import { etiquettePosition, pointDeReference, trierParDistance, zoneDePosition } from "@/lib/listing/proximite";
 import type { EvenementPublic } from "@/lib/listing/types";
 
@@ -85,18 +78,17 @@ export function AccueilPublic({
   }, [listeBase, mode, point]);
 
   // Filtre des raccourcis de dates (mobile, demande de Smith, 15 déc. 2026) :
-  // un raccourci (« Ce soir », « Demain », « Ce week-end ») ou une date
-  // choisie restreint le fil aux jours concernés ; sans filtre, le fil
-  // montre tout, comme avant. La story ouverte par un raccourci dépose
-  // l'utilisateur ici, avec le filtre du raccourci appliqué.
+  // un raccourci (« Ce soir », « Demain », « Ce week-end »), une ambiance ou
+  // une date choisie restreint le fil aux jours/catégories concernés ; sans
+  // filtre, le fil montre tout, comme avant. Le tap applique le filtre et
+  // fait défiler jusqu'à la liste filtrée (correction de Smith, 15 déc.
+  // 2026 : les événements s'affichent en rangées dans la liste, jamais en
+  // lecteur plein écran).
   type Filtre =
     | { type: "periode"; periode: RaccourciPeriode }
     | { type: "jour"; cle: string }
     | { type: "categorie"; ambiance: string };
   const [filtre, setFiltre] = useState<Filtre | null>(null);
-  // La story est générique : un raccourci de dates ou une ambiance, avec le
-  // filtre à appliquer à la liste quand elle se ferme.
-  const [story, setStory] = useState<{ entete: string; sortie: string; cartes: EvenementPublic[]; filtre: Filtre } | null>(null);
   const listeRef = useRef<HTMLElement | null>(null);
   const champDate = useRef<HTMLInputElement | null>(null);
 
@@ -280,10 +272,9 @@ export function AccueilPublic({
     }
   }
 
-  // Raccourcis de dates (mobile) : au tap, la story s'ouvre si le raccourci
-  // compte au moins SEUIL_STORY événements ; sinon — ou à la sortie de la
-  // story — la liste filtrée s'affiche. Retoucher le raccourci actif retire
-  // le filtre et ramène le fil complet.
+  // Raccourcis de dates (mobile) : au tap, le filtre du raccourci
+  // s'applique à la liste et la vue défile jusqu'à elle. Retoucher le
+  // raccourci actif retire le filtre et ramène le fil complet.
   function allerALaListe() {
     window.setTimeout(() => listeRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   }
@@ -299,45 +290,18 @@ export function AccueilPublic({
       appliquerFiltre(null);
       return;
     }
-    const cartes = cartesStory(listeBase, periode);
-    if (cartes.length >= SEUIL_STORY) {
-      const meta = metaRaccourci(periode);
-      setStory({ entete: meta.entete, sortie: meta.sortie, cartes, filtre: { type: "periode", periode } });
-    } else {
-      appliquerFiltre({ type: "periode", periode }, true);
-    }
+    appliquerFiltre({ type: "periode", periode }, true);
   }
 
-  // Anneaux d'ambiance : même mécanique que les raccourcis — la story de
-  // l'ambiance si elle a assez d'événements, sinon la liste filtrée.
-  // Retoucher l'anneau de l'ambiance active retire le filtre.
-  function toucherAmbiance(id: string) {
-    if (filtre?.type === "categorie" && filtre.ambiance === id) {
-      appliquerFiltre(null);
-      return;
-    }
-    const def = defAmbiance(id);
-    if (!def) return;
-    const cartes = cartesAmbiance(listeBase, id);
-    if (cartes.length >= SEUIL_STORY) {
-      setStory({ entete: def.entete, sortie: def.sortie, cartes, filtre: { type: "categorie", ambiance: id } });
-    } else {
-      appliquerFiltre({ type: "categorie", ambiance: id }, true);
-    }
-  }
-
-  // Rangée des catégories : pas de story, le tap filtre directement la liste.
+  // Anneaux d'ambiance et rangée des catégories : même mécanique — le tap
+  // filtre la liste sur l'ambiance et fait défiler jusqu'à elle.
+  // Retoucher l'élément actif retire le filtre.
   function toucherCategorie(id: string) {
     if (filtre?.type === "categorie" && filtre.ambiance === id) {
       appliquerFiltre(null);
       return;
     }
     appliquerFiltre({ type: "categorie", ambiance: id }, true);
-  }
-
-  function fermerStory(defiler = false) {
-    if (story) appliquerFiltre(story.filtre, defiler);
-    setStory(null);
   }
 
   function choisirDate(valeur: string) {
@@ -391,9 +355,9 @@ export function AccueilPublic({
           en haut de la page. */}
       <div className="sticky top-[57px] z-30 order-3 -mx-[var(--page-px)] mt-3 border-b border-[var(--nuit-ligne)] bg-[rgba(13,11,9,0.92)] px-[var(--page-px)] pt-2.5 pb-2.5 backdrop-blur-lg md:top-[65px] lg:order-2 lg:mt-5 lg:pt-3 lg:pb-3">
       {/* Raccourcis de dates (mobile seulement) : « Ce soir », « Demain »,
-          « Ce week-end » ouvrent la story (ou la liste filtrée quand le
-          raccourci compte peu d'événements) ; « Une date… » ouvre le
-          calendrier. Le bureau garde les pastilles de jours ci-dessous. */}
+          « Ce week-end » filtrent la liste et font défiler jusqu'à elle ;
+          « Une date… » ouvre le calendrier. Le bureau garde les pastilles
+          de jours ci-dessous. */}
       {jours.length > 0 && (
         <div className="no-scrollbar -mx-[var(--page-px)] flex gap-2 overflow-x-auto px-[var(--page-px)] lg:hidden" role="group" aria-label="Raccourcis de dates">
           {RACCOURCIS.map((r) => {
@@ -505,8 +469,8 @@ export function AccueilPublic({
       {/* « Explorer par ambiance » (maquette fusion validée par Smith,
           15 déc. 2026) : anneaux façon stories, un par ambiance réelle du
           catalogue — compteurs et flyers représentatifs calculés côté
-          serveur. Le tap ouvre la story de l'ambiance (ou la liste filtrée
-          sous le seuil de story). */}
+          serveur. Les anneaux sont de simples boutons de filtre : le tap
+          restreint la liste à l'ambiance et fait défiler jusqu'à elle. */}
       {ambiances.length > 0 && (
         <section className="order-4 mt-8 lg:mt-11" aria-label="Explorer par ambiance">
           <h2 className="text-[13px] font-extrabold tracking-[2.2px] text-[var(--nuit-texte)] uppercase">Explorer par ambiance</h2>
@@ -516,7 +480,7 @@ export function AccueilPublic({
                 (filtre?.type === "categorie" && filtre.ambiance === a.id) ||
                 (a.id === "ce-soir" && filtre?.type === "periode" && filtre.periode === "ce-soir");
               return (
-                <button key={a.id} type="button" aria-pressed={actif} onClick={() => toucherAmbiance(a.id)} className="w-[70px] shrink-0 cursor-pointer text-center">
+                <button key={a.id} type="button" aria-pressed={actif} onClick={() => toucherCategorie(a.id)} className="w-[70px] shrink-0 cursor-pointer text-center">
                   <span
                     className="relative mx-auto block h-[62px] w-[62px] rounded-full p-[3px]"
                     style={{ background: "conic-gradient(from 210deg, #F5A623, #FF5A3C, #F5A623)" }}
@@ -625,20 +589,6 @@ export function AccueilPublic({
           </>
         )}
       </section>
-
-      {/* Story plein écran d'un raccourci ou d'une ambiance : état
-          d'interface par-dessus l'accueil. La fermer (✕ ou carte de
-          sortie) applique son filtre à la liste ; la carte de sortie fait
-          aussi défiler jusqu'à la liste. */}
-      {story && (
-        <StoryRaccourci
-          entete={story.entete}
-          evenements={story.cartes}
-          libelleSortie={story.sortie}
-          onFermer={() => fermerStory()}
-          onSortie={() => fermerStory(true)}
-        />
-      )}
     </div>
   );
 }

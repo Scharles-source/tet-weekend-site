@@ -1,4 +1,4 @@
-import { MAX_CARTES_STORY, appartientAuRaccourci, trierPourStory } from "./raccourcis.ts";
+import { appartientAuRaccourci, trierParTendance } from "./raccourcis.ts";
 
 /**
  * « Explorer par ambiance » de l'accueil (demande de Smith, 15 déc. 2026,
@@ -7,9 +7,10 @@ import { MAX_CARTES_STORY, appartientAuRaccourci, trierPourStory } from "./racco
  * (qui n'est pas une catégorie : on le repère dans les titres) et
  * « Ce soir » (le raccourci du même nom). Les compteurs et le flyer
  * représentatif sont recalculés à chaque lecture depuis les événements
- * publiés à venir, jamais écrits en dur. Toucher un anneau ouvre la story
- * de l'ambiance (lecteur des raccourcis, généralisé) ; sous le seuil de
- * story, la liste filtrée sur l'ambiance prend le relais.
+ * publiés à venir, jamais écrits en dur. Toucher un anneau filtre
+ * simplement la liste sur l'ambiance et fait défiler jusqu'à elle
+ * (correction de Smith, 15 déc. 2026 : pas de lecteur plein écran, les
+ * événements s'affichent en rangées dans la liste).
  */
 export interface AmbianceDef {
   id: string;
@@ -17,19 +18,15 @@ export interface AmbianceDef {
   nom: string;
   /** Nom complet, dans la rangée des catégories (« Soirées Kompa »). */
   nomLong: string;
-  /** En-tête de la story (« KOMPA »). */
-  entete: string;
-  /** Libellé de la carte de sortie de la story. */
-  sortie: string;
 }
 
 export const AMBIANCES: AmbianceDef[] = [
-  { id: "ce-soir", nom: "Ce soir", nomLong: "Ce soir", entete: "CE SOIR", sortie: "Voir tout ce soir →" },
-  { id: "concerts", nom: "Concerts", nomLong: "Concerts", entete: "CONCERTS", sortie: "Voir tous les concerts →" },
-  { id: "soirees-kompa", nom: "Kompa", nomLong: "Soirées Kompa", entete: "KOMPA", sortie: "Voir toutes les soirées kompa →" },
-  { id: "gouyad", nom: "Gouyad", nomLong: "Gouyad", entete: "GOUYAD", sortie: "Voir tous les événements gouyad →" },
-  { id: "bals", nom: "Bals", nomLong: "Bals", entete: "BALS", sortie: "Voir tous les bals →" },
-  { id: "festivals", nom: "Festivals", nomLong: "Festivals", entete: "FESTIVALS", sortie: "Voir tous les festivals →" },
+  { id: "ce-soir", nom: "Ce soir", nomLong: "Ce soir" },
+  { id: "concerts", nom: "Concerts", nomLong: "Concerts" },
+  { id: "soirees-kompa", nom: "Kompa", nomLong: "Soirées Kompa" },
+  { id: "gouyad", nom: "Gouyad", nomLong: "Gouyad" },
+  { id: "bals", nom: "Bals", nomLong: "Bals" },
+  { id: "festivals", nom: "Festivals", nomLong: "Festivals" },
 ];
 
 export function defAmbiance(id: string): AmbianceDef | undefined {
@@ -75,7 +72,7 @@ export function calculerAmbiances(evenements: EvenementAmbiance[], maintenant = 
   for (const def of AMBIANCES) {
     const membres = evenements.filter((e) => appartientAmbiance(e, def.id, maintenant));
     if (membres.length === 0) continue;
-    const representant = trierPourStory(membres).find((e) => e.flyer?.publicUrl);
+    const representant = trierParTendance(membres).find((e) => e.flyer?.publicUrl);
     resumes.push({
       id: def.id,
       nom: def.nom,
@@ -86,13 +83,4 @@ export function calculerAmbiances(evenements: EvenementAmbiance[], maintenant = 
     });
   }
   return resumes;
-}
-
-/**
- * Les cartes de la story d'une ambiance : ses événements, triés
- * « trending », plafonnés comme la story des raccourcis. Liste courte
- * (< SEUIL_STORY) : l'appelant affiche la liste filtrée à la place.
- */
-export function cartesAmbiance<T extends EvenementAmbiance>(evenements: T[], id: string, maintenant = new Date()): T[] {
-  return trierPourStory(evenements.filter((e) => appartientAmbiance(e, id, maintenant))).slice(0, MAX_CARTES_STORY);
 }

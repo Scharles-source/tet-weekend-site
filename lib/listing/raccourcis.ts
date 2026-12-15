@@ -13,27 +13,14 @@ import { FUSEAU_DEFAUT } from "./schema.ts";
  */
 export type RaccourciPeriode = "ce-soir" | "demain" | "ce-weekend";
 
-/** En dessous de ce nombre d'événements, pas de story : le tap affiche directement la liste filtrée. */
-export const SEUIL_STORY = 3;
-
-/** Nombre maximal de cartes événement dans la story (la carte de sortie vient en plus). */
-export const MAX_CARTES_STORY = 12;
-
-/** Durée d'affichage d'une carte de story, en millisecondes. */
-export const DUREE_CARTE_STORY = 5000;
-
 export const RACCOURCIS: {
   id: RaccourciPeriode;
   /** Libellé du bouton. */
   bouton: string;
-  /** En-tête de la story (« CE WEEK-END · 5 événements »). */
-  entete: string;
-  /** Libellé de la carte de sortie, qui dépose l'utilisateur dans la liste filtrée. */
-  sortie: string;
 }[] = [
-  { id: "ce-soir", bouton: "Ce soir", entete: "CE SOIR", sortie: "Voir tout ce soir →" },
-  { id: "demain", bouton: "Demain", entete: "DEMAIN", sortie: "Voir tous les événements de demain →" },
-  { id: "ce-weekend", bouton: "Ce week-end", entete: "CE WEEK-END", sortie: "Voir tout le week-end →" },
+  { id: "ce-soir", bouton: "Ce soir" },
+  { id: "demain", bouton: "Demain" },
+  { id: "ce-weekend", bouton: "Ce week-end" },
 ];
 
 /** Décale une clé « AAAA-MM-JJ » de `jours` jours (arithmétique calendaire pure, sans fuseau). */
@@ -72,12 +59,13 @@ export function appartientAuRaccourci(
 }
 
 /**
- * Ordre de la story : le « trending » du site (même règle que la bannière,
- * banniere.ts) — d'abord les plus partagés (« Invite friends »), puis les
- * plus ouverts (vues des fiches) ; à égalité, le plus proche dans le temps
- * d'abord. Sans aucun signal, l'ordre retombe sur le chronologique.
+ * Ordre « trending » du site (même règle que la bannière, banniere.ts) —
+ * d'abord les plus partagés (« Invite friends »), puis les plus ouverts
+ * (vues des fiches) ; à égalité, le plus proche dans le temps d'abord.
+ * Sans aucun signal, l'ordre retombe sur le chronologique. Sert notamment
+ * à choisir le flyer représentatif de chaque ambiance.
  */
-export function trierPourStory<T extends { date_debut: string; vues?: number | null; partages?: number | null }>(
+export function trierParTendance<T extends { date_debut: string; vues?: number | null; partages?: number | null }>(
   evenements: T[],
 ): T[] {
   return [...evenements].sort((a, b) => {
@@ -87,20 +75,4 @@ export function trierPourStory<T extends { date_debut: string; vues?: number | n
     if (ecartVues !== 0) return ecartVues;
     return Date.parse(a.date_debut) - Date.parse(b.date_debut);
   });
-}
-
-/**
- * Les cartes de la story d'un raccourci : événements du raccourci, triés
- * « trending », plafonnés à MAX_CARTES_STORY. Liste vide ou courte
- * (< SEUIL_STORY) : l'appelant affiche la liste filtrée à la place.
- */
-export function cartesStory<T extends { date_debut: string; fuseau?: string; vues?: number | null; partages?: number | null }>(
-  evenements: T[],
-  raccourci: RaccourciPeriode,
-  maintenant = new Date(),
-): T[] {
-  return trierPourStory(evenements.filter((e) => appartientAuRaccourci(e, raccourci, maintenant))).slice(
-    0,
-    MAX_CARTES_STORY,
-  );
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appartientAuRaccourci, cartesStory, clesDuRaccourci, decalageCle, trierPourStory } from "./raccourcis.ts";
+import { appartientAuRaccourci, clesDuRaccourci, decalageCle, trierParTendance } from "./raccourcis.ts";
 
 // Mardi 15 décembre 2026, midi à Port-au-Prince (UTC-5).
 const MARDI = new Date("2026-12-15T17:00:00.000Z");
@@ -51,26 +51,10 @@ test("appartenance : le jour de l'événement est lu dans son propre fuseau", ()
   assert.equal(appartientAuRaccourci({ date_debut: "2026-12-17T02:00:00.000Z", fuseau: "America/Port-au-Prince" }, "demain", MARDI), true);
 });
 
-test("tri story : partages d'abord, puis vues, puis le plus proche", () => {
+test("tri tendance : partages d'abord, puis vues, puis le plus proche", () => {
   const base = { fuseau: "America/Port-au-Prince" };
   const a = { ...base, id: "a", date_debut: "2026-12-19T23:00:00.000Z", vues: 10, partages: 0 };
   const b = { ...base, id: "b", date_debut: "2026-12-20T23:00:00.000Z", vues: 5, partages: 3 };
   const c = { ...base, id: "c", date_debut: "2026-12-19T20:00:00.000Z", vues: 10, partages: 0 };
-  assert.deepEqual(trierPourStory([a, b, c]).map((e) => e.id), ["b", "c", "a"]);
-});
-
-test("cartes story : filtre le raccourci, trie et plafonne à 12", () => {
-  const evenements = Array.from({ length: 15 }, (_, i) => ({
-    id: `e${i}`,
-    date_debut: `2026-12-19T${String(10 + i).padStart(2, "0")}:00:00.000Z`,
-    fuseau: "America/Port-au-Prince",
-    vues: i,
-    partages: 0,
-  }));
-  evenements.push({ id: "hors", date_debut: "2026-12-25T20:00:00.000Z", fuseau: "America/Port-au-Prince", vues: 999, partages: 99 });
-  const cartes = cartesStory(evenements, "ce-weekend", MARDI);
-  assert.equal(cartes.length, 12);
-  assert.equal(cartes.some((e) => e.id === "hors"), false);
-  // Le plus vu du week-end passe en premier.
-  assert.equal(cartes[0]?.id, "e14");
+  assert.deepEqual(trierParTendance([a, b, c]).map((e) => e.id), ["b", "c", "a"]);
 });

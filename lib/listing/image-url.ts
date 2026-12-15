@@ -18,19 +18,11 @@ export function flyerAllege(url: string | null | undefined, largeur: LargeurFlye
 }
 
 /**
- * Version redimensionnée par la transformation d'images de Supabase Storage
- * (largeur 900, jamais agrandie), pour la story plein écran : le flyer y est
- * montré en grand, et l'original peut peser plusieurs Mo. Vérifié le
- * 15 déc. 2026 : le projet sert bien `/storage/v1/render/image/public/…`.
- * Renvoie undefined hors stockage Supabase public — l'appelant retombe alors
- * sur `flyerAllege` puis sur l'original (et sur erreur de chargement aussi).
- */
-/**
  * Miniature du flyer pour l'extraction de sa couleur dominante (reflets
  * assortis au flyer, 15 déc. 2026) : la transformation Supabase en largeur
  * 64 — quelques Ko, chargée après le premier affichage, lue par un canvas
  * (le stockage public sert `Access-Control-Allow-Origin: *`, vérifié le
- * 15 déc. 2026). Même repli que `flyerStory` hors stockage Supabase public.
+ * 15 déc. 2026). Renvoie undefined hors stockage Supabase public.
  */
 export function flyerMiniature(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
@@ -40,19 +32,6 @@ export function flyerMiniature(url: string | null | undefined): string | undefin
     if (!u.hostname.endsWith(".supabase.co") || !u.pathname.startsWith(prefixe)) return undefined;
     const chemin = u.pathname.slice(prefixe.length);
     return `${u.origin}/storage/v1/render/image/public/${chemin}?width=64&quality=60`;
-  } catch {
-    return undefined;
-  }
-}
-
-export function flyerStory(url: string | null | undefined): string | undefined {
-  if (!url) return undefined;
-  try {
-    const u = new URL(url);
-    const prefixe = "/storage/v1/object/public/";
-    if (!u.hostname.endsWith(".supabase.co") || !u.pathname.startsWith(prefixe)) return undefined;
-    const chemin = u.pathname.slice(prefixe.length);
-    return `${u.origin}/storage/v1/render/image/public/${chemin}?width=900&resize=contain&quality=80`;
   } catch {
     return undefined;
   }

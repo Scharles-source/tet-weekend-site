@@ -40,11 +40,6 @@ body {
 .fade-up-2 { animation: fade-up 0.5s 0.2s ease both; }
 .fade-up-3 { animation: fade-up 0.5s 0.3s ease both; }
 
-/* Barre de progression d'une carte de story (accueil mobile) : 5 s linéaires,
-   figée par animation-play-state quand l'utilisateur tient la carte. */
-@keyframes story-progression { from { width: 0% } to { width: 100% } }
-.story-progression { animation: story-progression 5s linear forwards; }
-
 /* ===== RESPONSIVE VARS ===== */
 :root { --page-px: 32px; }
 @media (max-width: 640px) { :root { --page-px: 16px; } }
