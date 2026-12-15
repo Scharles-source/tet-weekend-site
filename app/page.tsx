@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { AccueilPublic } from "@/components/listing/AccueilPublic";
+import { AccueilSeo } from "@/components/listing/AccueilSeo";
 import { Gabarit, MessageErreurDonnees } from "@/components/listing/Gabarit";
+import { RetraitApresMontage } from "@/components/listing/RetraitApresMontage";
 import { choisirBanniere } from "@/lib/listing/banniere";
 import { chargerAnnuaire, emailContact, evenementAllege } from "@/lib/listing/data";
 import { dansLeWeekend, estTermine } from "@/lib/listing/dates";
@@ -11,11 +13,12 @@ import type { EvenementPublic } from "@/lib/listing/types";
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const title = "Tèt Weekend — Haitian Events";
-  // Site basculé en anglais le 13 nov. 2026 (décision de Smith) : meta en
-  // anglais, longueur que Google ne tronque pas.
+  // Page d'accueil SEO (décision de Smith, 14 déc. 2026, comme le homeSeo de
+  // NAP DJOB) : titre et description trilingues — c'est ce que Google
+  // indexe et affiche ; l'écran d'accueil de l'app reste inchangé.
+  const title = "Événements haïtiens — Haitian Events — Evènman Ayisyen | Tèt Weekend";
   const description =
-    "Haitian events this weekend and coming up: bals, concerts and kompa parties in Haiti and across the diaspora. Tèt Weekend does not sell tickets.";
+    "Événements haïtiens — Haitian events — Evènman ayisyen : bals, concerts, festivals et soirées kompa aux États-Unis, en Haïti et au Canada, ce week-end et à venir.";
   // Image de partage : le flyer d'un événement à venir plutôt que le logo.
   let image: string | null = null;
   let imageAlt = "Tèt Weekend";
@@ -94,6 +97,12 @@ export default async function Accueil() {
         panneaux={choisirBanniere(aVenir).map((p) => ({ ...p, evenement: evenementAllege(p.evenement) }))}
         email={email}
       />
+      {/* Couche SEO (décision de Smith, 14 déc. 2026) : rendue côté serveur
+          dans le HTML initial, retirée dès le montage de l'app — l'accueil
+          habituel reste exactement le même pour les visiteurs. */}
+      <RetraitApresMontage>
+        <AccueilSeo evenements={aVenir} artistes={charge.annuaire.artistes} />
+      </RetraitApresMontage>
     </Gabarit>
   );
 }
