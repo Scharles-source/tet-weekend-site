@@ -5,7 +5,6 @@ import { Affiche } from "@/components/listing/Affiche";
 import { BanniereAccueil, type Panneau } from "@/components/listing/BanniereAccueil";
 import { usePosition } from "@/components/listing/PositionFil";
 import { appartientAmbiance, defAmbiance, type AmbianceResume } from "@/lib/listing/ambiances";
-import { flyerAllege } from "@/lib/listing/image-url";
 import { cleJour, grouperParJour, libelleGroupeJour, type JourEvenements } from "@/lib/listing/jours";
 import { RACCOURCIS, appartientAuRaccourci, type RaccourciPeriode } from "@/lib/listing/raccourcis";
 import { etiquettePosition, pointDeReference, trierParDistance, zoneDePosition } from "@/lib/listing/proximite";
@@ -31,7 +30,7 @@ export function AccueilPublic({
   jours: JourEvenements[];
   /** Panneaux du carrousel vedette en haut de l'accueil (sponsorisés, puis trending). */
   panneaux: Panneau[];
-  /** Ambiances réelles du catalogue (compteurs et flyers représentatifs, calculés côté serveur). */
+  /** Ambiances réelles du catalogue (compteurs calculés côté serveur), pour la rangée des catégories. */
   ambiances: AmbianceResume[];
   email: string;
 }) {
@@ -466,53 +465,9 @@ export function AccueilPublic({
         <BanniereAccueil panneaux={panneaux} email={email} />
       </section>
 
-      {/* « Explorer par ambiance » (maquette fusion validée par Smith,
-          15 déc. 2026) : anneaux façon stories, un par ambiance réelle du
-          catalogue — compteurs et flyers représentatifs calculés côté
-          serveur. Les anneaux sont de simples boutons de filtre : le tap
-          restreint la liste à l'ambiance et fait défiler jusqu'à elle. */}
-      {ambiances.length > 0 && (
-        <section className="order-4 mt-8 lg:mt-11" aria-label="Explorer par ambiance">
-          <h2 className="text-[13px] font-extrabold tracking-[2.2px] text-[var(--nuit-texte)] uppercase">Explorer par ambiance</h2>
-          <div className="no-scrollbar -mx-[var(--page-px)] mt-4 flex gap-4 overflow-x-auto px-[var(--page-px)] pb-2">
-            {ambiances.map((a) => {
-              const actif =
-                (filtre?.type === "categorie" && filtre.ambiance === a.id) ||
-                (a.id === "ce-soir" && filtre?.type === "periode" && filtre.periode === "ce-soir");
-              return (
-                <button key={a.id} type="button" aria-pressed={actif} onClick={() => toucherCategorie(a.id)} className="w-[70px] shrink-0 cursor-pointer text-center">
-                  <span
-                    className="relative mx-auto block h-[62px] w-[62px] rounded-full p-[3px]"
-                    style={{ background: "conic-gradient(from 210deg, #F5A623, #FF5A3C, #F5A623)" }}
-                  >
-                    {a.flyer ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={flyerAllege(a.flyer, 128)} alt="" aria-hidden loading="lazy" decoding="async" className="h-full w-full rounded-full border-2 border-[var(--nuit-fond)] object-cover" />
-                    ) : (
-                      <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[var(--nuit-fond)] bg-[var(--nuit-carte2)] font-[family-name:var(--font-display)] text-lg font-black text-[var(--accent)]">
-                        {a.nom.charAt(0)}
-                      </span>
-                    )}
-                    {a.live && (
-                      <span className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 rounded-md border-2 border-[var(--nuit-fond)] bg-[#FF3B30] px-1.5 py-px text-[8.5px] font-extrabold tracking-[1px] whitespace-nowrap text-white">
-                        ● LIVE
-                      </span>
-                    )}
-                  </span>
-                  <span className={`mt-2.5 block text-[11.5px] font-bold ${actif ? "text-[var(--accent-texte)]" : "text-[var(--nuit-texte)]"}`}>{a.nom}</span>
-                  <span className="block text-[10.5px] text-[var(--nuit-muet)]">
-                    {a.id === "ce-soir" ? `${a.compte} événement${a.compte > 1 ? "s" : ""}` : `${a.compte} à venir`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       {/* Rangée des catégories, compteurs réels : le tap filtre la liste. */}
       {ambiances.some((a) => a.id !== "ce-soir") && (
-        <section className="order-5 mt-6 lg:mt-8" aria-label="Catégories">
+        <section className="order-4 mt-6 lg:mt-8" aria-label="Catégories">
           <h2 className="text-[13px] font-extrabold tracking-[2.2px] text-[var(--nuit-texte)] uppercase">Catégories</h2>
           <div className="no-scrollbar -mx-[var(--page-px)] mt-3.5 flex gap-2 overflow-x-auto px-[var(--page-px)] pb-1">
             {ambiances
@@ -541,7 +496,7 @@ export function AccueilPublic({
 
       {/* Le fil infini : tous les événements à venir, groupés par jour —
           ou seulement les jours du raccourci/date choisi sur mobile. */}
-      <section ref={listeRef} className="order-6 mt-9 scroll-mt-[184px] lg:mt-12 lg:scroll-mt-[218px]">
+      <section ref={listeRef} className="order-5 mt-9 scroll-mt-[184px] lg:mt-12 lg:scroll-mt-[218px]">
         <div className="mb-3.5 flex items-baseline justify-between gap-3 lg:mb-5">
           <h2 className="font-[family-name:var(--font-display)] text-2xl font-black tracking-tight text-[var(--nuit-texte)] lg:text-[30px]">
             {libelleFiltre ?? (mode === "proche" ? "Near you" : libelleTout)}

@@ -89,8 +89,8 @@ export default async function Accueil() {
   // Bandeau de dates de l'accueil : jours et comptes exacts, calculés sur la
   // liste complète — le client les affiche tels quels dès le premier rendu.
   const jours = joursAvecEvenements(aVenir);
-  // Ambiances de la nouvelle section d'accueil : compteurs et flyers
-  // représentatifs, eux aussi calculés sur la liste complète.
+  // Ambiances de la rangée des catégories de l'accueil : compteurs,
+  // eux aussi calculés sur la liste complète.
   const ambiances = calculerAmbiances(aVenir);
   const email = await emailContact();
   return (

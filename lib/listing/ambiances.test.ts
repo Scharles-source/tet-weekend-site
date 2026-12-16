@@ -10,9 +10,6 @@ function evenement(partiel: Partial<Parameters<typeof appartientAmbiance>[0]> & 
     date_debut: "2026-12-19T01:00:00Z", // vendredi 18 déc. 20 h à Port-au-Prince
     fuseau: "America/Port-au-Prince",
     categorie: null,
-    flyer: null,
-    vues: null,
-    partages: null,
     ...partiel,
   };
 }
@@ -37,7 +34,7 @@ test("« Ce soir » suit le jour actuel dans le fuseau par défaut", () => {
   assert.equal(appartientAmbiance(demain, "ce-soir", MAINTENANT), false);
 });
 
-test("calculerAmbiances : compteurs réels, ambiances vides exclues, ordre de la maquette", () => {
+test("calculerAmbiances : compteurs réels, ambiances vides exclues, ordre établi", () => {
   const resumes = calculerAmbiances(
     [
       evenement({ titre: "Concert A", categorie: "concerts" }),
@@ -55,18 +52,4 @@ test("calculerAmbiances : compteurs réels, ambiances vides exclues, ordre de la
       ["bals", 1],
     ],
   );
-  assert.equal(resumes[0]?.live, true);
-  assert.equal(resumes[1]?.live, false);
-});
-
-test("calculerAmbiances : le flyer représentatif est celui du plus « trending » avec flyer", () => {
-  const resumes = calculerAmbiances(
-    [
-      evenement({ titre: "Concert sans flyer mais très vu", categorie: "concerts", vues: 900 }),
-      evenement({ titre: "Concert partagé", categorie: "concerts", partages: 5, flyer: { publicUrl: "https://x/partage.jpg" } }),
-      evenement({ titre: "Concert vu", categorie: "concerts", vues: 300, flyer: { publicUrl: "https://x/vu.jpg" } }),
-    ],
-    MAINTENANT,
-  );
-  assert.equal(resumes.find((r) => r.id === "concerts")?.flyer, "https://x/partage.jpg");
 });
