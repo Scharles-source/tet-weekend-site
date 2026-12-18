@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { marquerSoumission } from "@/app/admin/actions-soumissions";
+import { creerEvenementDepuisSoumission, marquerSoumission } from "@/app/admin/actions-soumissions";
 import { AIDE, BTN_PRIMAIRE, BTN_SECONDAIRE, CARTE, TITRE_BLOC } from "@/components/admin/styles";
 import type { ChargementSoumissions } from "@/lib/admin/soumissions";
 import { LIBELLES_SOUMISSION, STATUTS_SOUMISSION, compterNouvelles, libelleNouvelles, type SoumissionAdmin, type StatutSoumission } from "@/lib/admin/soumissions-pures";
@@ -22,6 +22,7 @@ export function SectionSoumissions({ resultat }: { resultat: ChargementSoumissio
   const router = useRouter();
   const [filtre, setFiltre] = useState<"actives" | StatutSoumission>("actives");
   const [erreur, setErreur] = useState<string | null>(null);
+  const [creations, setCreations] = useState<Record<string, string>>({});
   const [enCours, demarrer] = useTransition();
 
   if (!resultat.ok) {
@@ -40,6 +41,22 @@ export function SectionSoumissions({ resultat }: { resultat: ChargementSoumissio
   const liste = resultat.liste;
   const visibles = liste.filter((s) => (filtre === "actives" ? s.statut !== "archive" : s.statut === filtre));
   const nombre = (st: StatutSoumission) => liste.filter((s) => s.statut === st).length;
+
+  function creer(s: SoumissionAdmin) {
+    setErreur(null);
+    demarrer(async () => {
+      const res = await creerEvenementDepuisSoumission({ id: s.id });
+      if (!res.ok) {
+        setErreur(res.erreur);
+        return;
+      }
+      setCreations((c) => ({
+        ...c,
+        [s.id]: res.deja ? "Événement déjà existant : soumission marquée traitée, aucun doublon créé." : "Événement créé en brouillon : à vérifier, puis à publier, dans la section Événements.",
+      }));
+      router.refresh();
+    });
+  }
 
   function changer(s: SoumissionAdmin, statut: StatutSoumission) {
     if (s.statut === statut) return;
@@ -97,6 +114,15 @@ export function SectionSoumissions({ resultat }: { resultat: ChargementSoumissio
                 {s.telephone && <Ligne etiquette="Téléphone"><a href={`tel:${s.telephone}`} className="font-semibold text-[#1D3FD8] underline">{s.telephone}</a></Ligne>}
                 {s.details && <Ligne etiquette="Détails"><span className="whitespace-pre-wrap">{s.details}</span></Ligne>}
               </dl>
+
+              {s.statut !== "archive" && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={enCours} onClick={() => creer(s)} className={BTN_PRIMAIRE}>
+                    Créer l'événement
+                  </button>
+                  {creations[s.id] && <span className="text-[13px] font-semibold text-[#0E6B33]">{creations[s.id]}</span>}
+                </div>
+              )}
 
               <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Changer le statut">
                 {STATUTS_SOUMISSION.map((st) => (
