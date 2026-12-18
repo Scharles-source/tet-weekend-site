@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Affiche } from "@/components/listing/Affiche";
 import { BanniereAccueil, type Panneau } from "@/components/listing/BanniereAccueil";
 import { usePosition } from "@/components/listing/PositionFil";
-import { appartientAmbiance, defAmbiance, type AmbianceResume } from "@/lib/listing/ambiances";
+import { appartientAmbiance, defAmbiance } from "@/lib/listing/ambiances";
 import { cleJour, grouperParJour, libelleGroupeJour, type JourEvenements } from "@/lib/listing/jours";
 import { RACCOURCIS, appartientAuRaccourci, type RaccourciPeriode } from "@/lib/listing/raccourcis";
 import { etiquettePosition, pointDeReference, trierParDistance, zoneDePosition } from "@/lib/listing/proximite";
@@ -22,7 +22,6 @@ export function AccueilPublic({
   evenements: evenementsInitiaux,
   jours,
   panneaux,
-  ambiances,
   email,
 }: {
   evenements: EvenementPublic[];
@@ -30,8 +29,6 @@ export function AccueilPublic({
   jours: JourEvenements[];
   /** Panneaux du carrousel vedette en haut de l'accueil (sponsorisés, puis trending). */
   panneaux: Panneau[];
-  /** Ambiances réelles du catalogue (compteurs calculés côté serveur), pour la rangée des catégories. */
-  ambiances: AmbianceResume[];
   email: string;
 }) {
   // Le fil montre TOUT, groupé par jour (fil infini, demande de Smith,
@@ -292,17 +289,6 @@ export function AccueilPublic({
     appliquerFiltre({ type: "periode", periode }, true);
   }
 
-  // Anneaux d'ambiance et rangée des catégories : même mécanique — le tap
-  // filtre la liste sur l'ambiance et fait défiler jusqu'à elle.
-  // Retoucher l'élément actif retire le filtre.
-  function toucherCategorie(id: string) {
-    if (filtre?.type === "categorie" && filtre.ambiance === id) {
-      appliquerFiltre(null);
-      return;
-    }
-    appliquerFiltre({ type: "categorie", ambiance: id }, true);
-  }
-
   function choisirDate(valeur: string) {
     if (!valeur) return;
     appliquerFiltre({ type: "jour", cle: valeur }, true);
@@ -464,35 +450,6 @@ export function AccueilPublic({
       <section className="order-1 mt-4 lg:order-3 lg:mt-12">
         <BanniereAccueil panneaux={panneaux} email={email} />
       </section>
-
-      {/* Rangée des catégories, compteurs réels : le tap filtre la liste. */}
-      {ambiances.some((a) => a.id !== "ce-soir") && (
-        <section className="order-4 mt-6 lg:mt-8" aria-label="Catégories">
-          <h2 className="text-[13px] font-extrabold tracking-[2.2px] text-[var(--nuit-texte)] uppercase">Catégories</h2>
-          <div className="no-scrollbar -mx-[var(--page-px)] mt-3.5 flex gap-2 overflow-x-auto px-[var(--page-px)] pb-1">
-            {ambiances
-              .filter((a) => a.id !== "ce-soir")
-              .map((a) => {
-                const actif = filtre?.type === "categorie" && filtre.ambiance === a.id;
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    aria-pressed={actif}
-                    onClick={() => toucherCategorie(a.id)}
-                    className={`shrink-0 cursor-pointer rounded-full px-4 py-2.5 text-sm whitespace-nowrap ${
-                      actif
-                        ? "bg-[var(--nuit-texte)] font-bold text-[var(--encre)]"
-                        : "border border-[var(--nuit-ligne)] bg-[var(--nuit-carte)] font-semibold text-[var(--nuit-texte)]"
-                    }`}
-                  >
-                    {a.nomLong} · <span className={actif ? "text-[var(--encre)]" : "text-[var(--accent)]"}>{a.compte}</span>
-                  </button>
-                );
-              })}
-          </div>
-        </section>
-      )}
 
       {/* Le fil infini : tous les événements à venir, groupés par jour —
           ou seulement les jours du raccourci/date choisi sur mobile. */}
